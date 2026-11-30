@@ -24,7 +24,7 @@ _SUPPORTED_PAIRS = ", ".join(f"{model}/{thinking}" for model, thinking in ALLOWE
 
 def forbidden(request: Request) -> bool | Diagnostic:
     """Validate explicit routing fields without opening host or plugin state."""
-    if request.agent_id is not None:
+    if request.is_native_subagent:
         return Diagnostic(
             "NATIVE_SUBAGENT",
             "Native subagents cannot send Codex chat messages. Use the assigned parent chat.",

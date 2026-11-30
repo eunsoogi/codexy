@@ -141,9 +141,12 @@ Version 2 is reserved for `send_message_to_thread` requests in the
 allowed Worker pair and MUST be advertised by the declared thread capabilities.
 Top-level sender `model`/`thinking` fields MUST be rejected. The resolver's
 selected pair MUST be used for the known recipient and pass through follow-up
-routing unchanged. The delivery hook independently rejects crossed or
-unsupported request pairs, but it cannot verify that the pair matches a
-recipient assignment.
+routing unchanged. Before calling the message tool, the parent MUST check the
+exact `threadId` and the selected pair together against the retained assignment
+for the observed task and managed worktree. If the binding is unknown or
+conflicts, the parent MUST keep the lane pending. The resolver validates the
+supplied pair against advertised capabilities. The delivery hook independently
+rejects crossed or unsupported request pairs.
 
 For every Worker progress, decision, blocker, or final report, including a
 Worker without a native goal, MUST resolve a `codexy.child-routing-request.v3`

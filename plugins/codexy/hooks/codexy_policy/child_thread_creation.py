@@ -20,6 +20,12 @@ from .thread_delivery import FIELDS, WORKER_CREATION_ROUTES
 
 
 def forbidden(request: Request) -> bool | Diagnostic:
+    # Preserve the caller boundary independently of the parent's capacity accounting.
+    if request.is_native_subagent:
+        return Diagnostic(
+            "NATIVE_SUBAGENT",
+            "The parent chat owns app child creation and managed worktree assignment.",
+        )
     checkout_diagnostic = _parent_checkout_diagnostic(request.cwd)
     if checkout_diagnostic is not None:
         return checkout_diagnostic

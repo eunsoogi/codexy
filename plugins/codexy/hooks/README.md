@@ -24,8 +24,9 @@ cleanup.
 Thread-delivery admission checks the recipient field and explicit supported
 model/thinking pair in both preventive events. The parent uses its native task
 readbacks and known assignments to select the recipient and the assigned pair.
-The hook denies calls from native subagents identified by the host envelope.
-Bounded JSON and duplicate-key rejection remain in force.
+Both app routing hooks deny calls when the host envelope identifies a native
+subagent by `agent_id` or `agent_type`. Bounded JSON and duplicate-key rejection
+remain in force.
 
 The parent owns the scheduling ceiling and reconciles active tasks and pending
 setup through native task observations. Upgrades leave existing plugin data in

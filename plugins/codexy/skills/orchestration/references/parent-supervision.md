@@ -74,6 +74,13 @@ MUST reconcile the assigned issue, task, host, and managed worktree, and MUST
 reuse a suitable existing owner. If evidence leaves ownership or setup unknown,
 MUST keep that lane pending until it can be reconciled.
 
+Before each call batch, the parent MUST group proposed dispatches by issue and
+admit at most one creation per issue. An in-flight creation or pending setup for
+that issue MUST block another creation for it, including during a retry. A ready
+task MUST be bound to the original issue and managed worktree before the parent
+routes a follow-up. The parent applies these checks to its own dispatches using
+native observations.
+
 The ceiling MUST be `min(8, any explicitly lower host limit, resource limit)`;
 an unspecified lower limit MUST NOT be invented. The ceiling applies to the
 parent's supervised app children. Count active tasks, pending setup or resume,

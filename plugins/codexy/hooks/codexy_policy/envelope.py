@@ -16,7 +16,7 @@ class Request:
     tool: str
     tool_input: object
     cwd: object
-    agent_id: object = None
+    is_native_subagent: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,7 +109,9 @@ def evaluate_result(
         data["tool_name"],
         data.get("tool_input"),
         data.get("cwd"),
-        data.get("agent_id"),
+        # Native subagents can share the root session. Use the host-managed
+        # envelope markers rather than any caller-supplied routing fields.
+        data.get("agent_id") is not None or data.get("agent_type") is not None,
     )
     try:
         blocked = forbidden(request)
