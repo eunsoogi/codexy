@@ -207,9 +207,11 @@ def expand(value: str, context: ExecutionContext) -> str | None:
     )
 
 
-def git_config(context: ExecutionContext) -> dict[str, str] | None:
+def git_config(
+    context: ExecutionContext, *, ignored_keys: frozenset[str] = frozenset()
+) -> dict[str, str] | None:
     """Return one complete indexed Git configuration environment, or reject ambiguity."""
-    # Git's indexed pair format is useful only when every declared entry is present and unique.
+    # Validate all pairs, even when a caller can prove a key irrelevant to its operation.
     relevant = {
         key: value
         for key, value in context.environment
@@ -235,5 +237,6 @@ def git_config(context: ExecutionContext) -> dict[str, str] | None:
             or key in entries
         ):
             return None
-        entries[key] = value
+        if key not in ignored_keys:
+            entries[key] = value
     return None if relevant else entries

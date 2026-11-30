@@ -9,6 +9,7 @@ from pathlib import Path
 
 from .execution_context import ExecutionContext, git_config
 from .git_command import normalize as normalize_git
+from .git_local_preflight import irrelevant_config
 from .git_options import normalize as normalize_git_options
 from .repository import worktree_root
 from .shell_context import flag
@@ -28,7 +29,7 @@ def evaluate(
     args: list[str], context: ExecutionContext
 ) -> tuple[bool, tuple[str, str, str] | None, AliasCommand | None]:
     # Git configuration that cannot be represented completely makes this command unresolved.
-    environment_config = git_config(context)
+    environment_config = git_config(context, ignored_keys=irrelevant_config(args))
     if environment_config is None:
         return True, None, None
     invocation = normalize_git(
