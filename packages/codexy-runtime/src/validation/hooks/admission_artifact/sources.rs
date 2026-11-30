@@ -50,6 +50,8 @@ pub(super) const POLICY_SOURCES: &[Source] = &[
     source!("codexy_policy/filesystem_state.py"),
     source!("codexy_policy/git_command.py"),
     source!("codexy_policy/git_command_options.py"),
+    // Keep the local preflight classifier in the pinned destructive-hook closure.
+    source!("codexy_policy/git_local_preflight.py"),
     source!("codexy_policy/git_options.py"),
     source!("codexy_policy/invocation.py"),
     source!("codexy_policy/invocation_options.py"),
