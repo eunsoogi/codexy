@@ -12,7 +12,6 @@ from pathlib import Path
 
 from core_hook_test_support import (
     hook_payload as _payload,
-    reconciled_delivery_store,
     temporary_primary_checkout,
     worker_creation_input,
 )
@@ -48,12 +47,11 @@ class CoreHookStartupTests(unittest.TestCase):
             ),
         )
         with temporary_primary_checkout() as primary_cwd:
-            data = reconciled_delivery_store(primary_cwd)
             for launcher, tool, tool_input in allowed:
                 with self.subTest(launcher=launcher):
                     payload = _payload("PreToolUse", tool, tool_input, cwd=primary_cwd)
                     self.assertEqual(
-                        self._run(HOOKS.parent, launcher, "PreToolUse", payload, data),
+                        self._run(HOOKS.parent, launcher, "PreToolUse", payload),
                         b"",
                     )
 
@@ -207,7 +205,6 @@ class CoreHookStartupTests(unittest.TestCase):
         launcher: str,
         event: str,
         payload: bytes,
-        plugin_data: Path | None = None,
     ) -> bytes:
         result = subprocess.run(
             [str(root / "hooks" / launcher), event],
@@ -217,7 +214,6 @@ class CoreHookStartupTests(unittest.TestCase):
             env={
                 **os.environ,
                 "PLUGIN_ROOT": str(root),
-                **({"PLUGIN_DATA": str(plugin_data)} if plugin_data else {}),
             },
             check=False,
         )
