@@ -79,20 +79,15 @@ fn packaged_hooks_bind_each_concern_and_event_once() -> TestResult {
             format!("\"${{PLUGIN_ROOT}}/hooks/codexy-cleanup-progress.sh\" {event}"));
     }
     let post = events["PostToolUse"].as_array().ok_or("post events")?;
-    assert_eq!(post.len(), 2);
-    assert_eq!(post[0]["hooks"][0]["command"], "\"${PLUGIN_ROOT}/hooks/codexy-supervision-capacity.sh\" PostToolUse");
-    assert_eq!(post[1]["hooks"][0]["command"], "\"${PLUGIN_ROOT}/hooks/codexy-cleanup-progress.sh\" PostToolUse");
+    assert_eq!(post.len(), 1);
+    assert_eq!(post[0]["hooks"][0]["command"], "\"${PLUGIN_ROOT}/hooks/codexy-cleanup-progress.sh\" PostToolUse");
     for event in EVENTS {
         let groups = events[*event]
             .as_array()
             .ok_or("event groups")?;
-        assert_eq!(groups.len(), INSTALLED_IDS.len() + usize::from(*event == "PreToolUse"), "{event} concern coverage");
+        assert_eq!(groups.len(), INSTALLED_IDS.len(), "{event} concern coverage");
         let mut seen = HashSet::new();
         for group in groups {
-            if *event == "PreToolUse" && group["hooks"][0]["command"] == "\"${PLUGIN_ROOT}/hooks/codexy-supervision-capacity.sh\" PreToolUse" {
-                assert_eq!(group["matcher"], "^(?:codex_app__|mcp__codex_app__)create_thread$");
-                continue;
-            }
             let concern = expected_group(group, event).ok_or("unknown concern binding")?;
             assert!(seen.insert(concern.id), "duplicate {} binding", concern.id);
         }
@@ -113,15 +108,10 @@ fn capability_contract_accounts_for_every_concern_once() -> TestResult {
         .iter()
         .filter(|concern| concern["preventive"] == true)
         .collect::<Vec<_>>();
-    assert_eq!(preventive.len(), INSTALLED_IDS.len() + 1);
+    assert_eq!(preventive.len(), INSTALLED_IDS.len());
     let mut seen = HashSet::new();
     for actual in preventive {
         let id = actual["concernId"].as_str().ok_or("concern id")?;
-        if id == "supervision-capacity" {
-            assert_eq!(actual["events"], serde_json::json!(["PreToolUse", "PostToolUse"]));
-            assert_eq!(actual["inputContract"], "codexy.hooks.supervision-capacity.v1");
-            continue;
-        }
         let expected = CONCERNS
             .iter()
             .find(|concern| concern.id == id && INSTALLED_IDS.contains(&concern.id))
@@ -202,8 +192,6 @@ fn expected_group(group: &Value, event: &str) -> Option<&'static Concern> {
 
 fn run_launcher(concern: &Concern, event: &str, payload: Value) -> LauncherResult {
     let root = codexy_runtime::paths::repository_root();
-    // Each invocation gets genuine private hook state, independent of the user installation.
-    let plugin_data = admitted_payload::private_data_dir()?;
     let hooks = if INSTALLED_IDS.contains(&concern.id) {
         root.join("plugins/codexy/hooks")
     } else {
@@ -212,7 +200,7 @@ fn run_launcher(concern: &Concern, event: &str, payload: Value) -> LauncherResul
     let mut child = Command::new(hooks.join(format!("{}.sh", concern.launcher)))
         .arg(event)
         .env("PLUGIN_ROOT", hooks.parent().ok_or("plugin root")?)
-        .env("PLUGIN_DATA", plugin_data.path())
+        .env_remove("PLUGIN_DATA")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

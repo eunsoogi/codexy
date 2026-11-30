@@ -14,18 +14,6 @@ TIMING_ENV = "CODEXY_CORE_HOOK_TIMING_FILE"
 TEST_SENDER = "test-sender"
 
 
-def reconciled_delivery_store(root: Path) -> Path:
-    """Initialize the registry for ordinary, unregistered delivery fixtures."""
-    from packages.getcodexy.tests.recipient_test_support import Dispatch, open_store
-
-    data = root / "plugin-data"
-    data.mkdir(mode=0o700)
-    if os.name != "nt":
-        data.chmod(0o700)
-    Dispatch(open_store(str(data)))
-    return data
-
-
 @contextmanager
 def temporary_primary_checkout() -> Generator[Path, None, None]:
     """Yield a temporary Git root that represents the primary checkout."""
@@ -131,11 +119,7 @@ def run_timed_core_hook_case(
     """Run a core launcher fixture with optional timing output enabled."""
     environment = os.environ.copy()
     environment["PLUGIN_ROOT"] = str(plugin)
-    if stem == "codexy-thread-delivery":
-        data = plugin.parent / "plugin-data"
-        if not data.exists():
-            data = reconciled_delivery_store(plugin.parent)
-        environment["PLUGIN_DATA"] = str(data)
+    _ = environment.pop("PLUGIN_DATA", None)
     _ = environment.pop(TIMING_ENV, None)
     if timing_file is not None:
         environment[TIMING_ENV] = str(timing_file)

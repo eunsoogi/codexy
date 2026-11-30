@@ -68,38 +68,45 @@ task communication.
 
 ## Supervised app-child capacity
 
-Before creating or resuming a supervised app child, the Orchestrator MUST
-reconcile its retained owner/slot ledger with actual task and setup readbacks.
+The Orchestrator MUST base dispatch and resumption on its existing issue-owner
+assignments and native Codex task and worktree setup readbacks. Before dispatch,
+MUST reconcile the assigned issue, task, host, and managed worktree, and MUST
+reuse a suitable existing owner. If evidence leaves ownership or setup unknown,
+MUST keep that lane pending until it can be reconciled.
+
+Before each call batch, the parent MUST group proposed dispatches by issue and
+admit at most one creation per issue. An in-flight creation or pending setup for
+that issue MUST block another creation for it, including during a retry. A ready
+task MUST be bound to the original issue and managed worktree before the parent
+routes a follow-up. The parent applies these checks to its own dispatches using
+native observations.
+
 The ceiling MUST be `min(8, any explicitly lower host limit, resource limit)`;
-an unspecified lower limit MUST NOT be invented. Reserved, setting-up, and
-active children MUST count together, once per child, across all wait batches and
-turns. Moving a reservation to setup or active MUST NOT allocate a second slot.
-This ceiling applies to supervised app children, not unrelated app tasks or
-native `spawn_agent` concurrency. A lower helper budget still applies.
+an unspecified lower limit MUST NOT be invented. The ceiling applies to the
+parent's supervised app children. Count active tasks, pending setup or resume,
+and creation calls already admitted by the parent but still awaiting a result,
+once per child across all wait batches and turns. Before sending a batch, the
+parent MUST count each planned dispatch in that batch against available slots.
+MUST start ready same-wave work concurrently within that capacity, without
+scanning paths or gating on path overlap. Actual prerequisites, permissions, and
+shared-resource reservations still bind. Real integration conflicts MUST return
+to the owning branch before merge and preserve both changes.
 
-The Orchestrator MUST reserve capacity before dispatch. It MUST start ready
-same-wave work concurrently without scanning paths or gating on path overlap;
-actual prerequisites, permissions, and shared-resource reservations still bind.
-Real integration conflicts MUST return to the owning branch before merge and
-preserve both changes. At capacity it MUST leave excess dependency-ready work in
-its own backlog without creating a child thread or activating a child goal. It
-MUST NOT run sixteen children by dividing them into two eight-target waits. If
-already above the ceiling, it MUST stop new dispatch and preserve existing
-owners rather than cancel or replace them.
+At capacity, MUST keep excess ready work in the parent's backlog. Multiple wait
+batches MUST NOT bypass the ceiling. If already over capacity, MUST stop new
+dispatch and preserve existing owners.
 
-Pending setup identities MUST retain their reservations until authoritative
-ready or failed setup evidence is reconciled. A timeout, omitted list entry,
-attention event, or idle child MUST NOT release a slot. A surfaced thread MUST
-replace its pending identity in the same slot. A confirmed setup failure with no
-live owner MAY release that slot; an ambiguous failure MUST retain it. A bounded
-not-surfaced search alone MUST NOT prove capacity was returned.
+MUST use the native creation result and task or worktree setup readbacks to
+match a pending setup to its ready child or to a confirmed failure. A ready
+child occupies the same slot. A timeout, omitted result, attention event, idle
+status, or ambiguous failure MUST NOT free capacity. If an exact setup fails and
+readback confirms that it has no live owner, its slot MAY be reused.
 
-Before reuse, the Orchestrator MUST confirm completion or explicit stop/release
-and no remaining live owner for the released execution. It MUST retain the
-issue-owner record and latest cursor separately from capacity. Resuming that
-owner for later work MUST reserve a slot first; it MUST NOT create a duplicate
-owner. A newly freed slot MAY admit the next eligible backlog item only after
-reconciling setup and duplicate-owner evidence.
+Before reusing a live child's slot, the parent MUST confirm the execution
+completed or explicitly stopped and has no remaining active turn or setup. The
+issue-owner identity and latest cursor MUST survive the release of capacity.
+Before resuming that owner, MUST count its next turn against the ceiling and
+MUST NOT create a duplicate owner.
 
 ## Direct Worker observation
 
@@ -156,17 +163,6 @@ ledger or record format.
 
 For a denied or uncertain Worker creation call, Codex MUST follow
 [Worker creation denial recovery](parent-supervision/worker-creation-denial-recovery.md).
-
-Treat the caller-visible reservation reason as the boundary that failed.
-`CODEXY_SUPERVISION_STORE_UNAVAILABLE` requires a verified accessible, private
-host store, not a guessed replacement. `CODEXY_SUPERVISION_PARENT_UNINITIALIZED`
-requires reconciling the full existing roster and bootstrapping this parent
-before preparation. `CODEXY_SUPERVISION_CAPACITY_UNPREPARED` requires
-reconciling any retained call and preparing the exact creation input.
-`CODEXY_SUPERVISION_SLOT_LIMIT` is a successful preparation check with a
-`queued` result, not a dispatch denial. Keep the item queued until a confirmed
-slot frees and continue independent parent work; do not reset ownership. The
-reason does not disclose a private path or supply store discovery.
 
 - A new child blocked report MUST follow the
   [Advisor consultation procedure](advisor-consultation.md#a-new-child-blocked-report)

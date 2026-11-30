@@ -2,14 +2,13 @@
 
 Codex loads this directory as a plugin hook source and substitutes `PLUGIN_ROOT`
 before invoking each configured concern launcher. Routing admission hooks are
-stateless; supervision capacity persists parent-scoped reservations. A denied
-operation emits the official event-native denial schema with its concern's
-diagnostic family. The core manifest registers the thread-delivery,
-child-thread-creation, supervision-capacity, subagent-ownership, and
-cleanup-progress concerns. Watcher waits and session cancellation remain in the
-MCP runtime and host transport; the core package does not add `watcher_wait`,
-sender `PostToolUse`, or `UserPromptSubmit` cancellation hooks. The cleanup
-concern's `Interrupt` handler only suppresses its own continuation.
+stateless. A denied operation emits the official event-native denial schema with
+its concern's diagnostic family. The core manifest registers the
+thread-delivery, child-thread-creation, subagent-ownership, and cleanup-progress
+concerns. Watcher waits and session cancellation remain in the MCP runtime and
+host transport; the core package does not add `watcher_wait`, sender
+`PostToolUse`, or `UserPromptSubmit` cancellation hooks. The cleanup concern's
+`Interrupt` handler only suppresses its own continuation.
 
 Cleanup progress observes an exact thread archive request returning a non-error
 MCP envelope. This does not establish archival, identity, acceptance, or
@@ -22,27 +21,16 @@ POSIX uses ownership and mode checks; Windows uses the host-provided data root.
 The parent remains responsible for interpreting readbacks and performing
 cleanup.
 
-Thread-delivery admission reads the host session and the private supervision
-store, checks both relationship directions, and binds the request to the
-recipient's stored pair. Known parents use `gpt-6.2-sol`/`low`; known children
-use their stored pair. Unavailable, invalid, ambiguous, or inactive records and
-native subagent calls fail closed. An initialized, readable registry where
-neither identity is registered retains existing pair validation for ordinary
-messaging. If either identity is registered but no relationship matches,
-admission fails closed. This depends on reconciling existing supervised owners
-before resuming supervision; missing or corrupt state cannot establish ordinary
-messaging. A fresh private data root is initialized with a separate receipt
-before the database; interruption or later database loss leaves delivery denied.
-Existing valid registries are checked read-only before receiving a receipt.
-Concurrent first calls may temporarily be denied while initialization completes.
-The receipt detects loss only while its data root remains intact: losing the
-entire root also loses that evidence, so existing supervised owners must be
-reconciled before any supervision resumes. POSIX persists the receipt and its
-directory entry; Windows directory-entry durability is not established here.
-Both events and tool aliases use the same policy. The hook does not open
-`transcript_path` or treat tool input, prompts, or message content as assignment
-authority. Bounded JSON and duplicate-key rejection remain in force. Actual host
-session-to-thread identity and hook invocation require installed-app proof.
+Thread-delivery admission checks the recipient field and explicit supported
+model/thinking pair in both preventive events. The parent uses its native task
+readbacks and known assignments to select the recipient and the assigned pair.
+Both app routing hooks deny calls when the host envelope identifies a native
+subagent by `agent_id` or `agent_type`. Bounded JSON and duplicate-key rejection
+remain in force.
+
+The parent owns the scheduling ceiling and reconciles active tasks and pending
+setup through native task observations. Upgrades leave existing plugin data in
+place.
 
 The child-thread-creation concern still requires native, non-empty `model` and
 `thinking` fields. The plugin admits `spawn_agent` only for exact packaged
@@ -81,16 +69,15 @@ independently. `PreToolUse` and `PermissionRequest` bind the same concern
 owners; matching handlers are independent and any denial is conservative.
 Malformed governed input fails visibly rather than guessing.
 
-The retained admission launchers run Python isolated from user configuration.
-The supervision hook writes only its private plugin-data reservation database;
-the routing hooks do not update user state. A trusted operator may set the
-absolute `CODEXY_CORE_HOOK_TIMING_FILE` environment variable to enable one
-bounded local JSONL record per core-hook decision. Each record contains only
-`event`, `concern`, integer nanosecond `elapsed`, and `decision`; the payload
-cannot choose the setting or path. The file is created private to its owner,
-rejects symlinks, non-regular or permissive targets, and stops before exceeding
-1 MiB. Timing write failures do not change admission, and the setting is not
-forwarded from the hook payload. The timing file's parent must already exist.
+The retained admission launchers run Python isolated from user configuration. A
+trusted operator may set the absolute `CODEXY_CORE_HOOK_TIMING_FILE` environment
+variable to enable one bounded local JSONL record per core-hook decision. Each
+record contains only `event`, `concern`, integer nanosecond `elapsed`, and
+`decision`; the payload cannot choose the setting or path. The file is created
+private to its owner, rejects symlinks, non-regular or permissive targets, and
+stops before exceeding 1 MiB. Timing write failures do not change admission, and
+the setting is not forwarded from the hook payload. The timing file's parent
+must already exist.
 
 The configured outer hook timeout bounds execution; if the static runtime is
 unavailable, the launchers fail closed with the matching event-native denial.

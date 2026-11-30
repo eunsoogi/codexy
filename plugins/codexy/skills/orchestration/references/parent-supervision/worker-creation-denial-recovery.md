@@ -109,9 +109,9 @@ was not created.
   choose an owner arbitrarily or create another child.
 - Codex MUST retry only after authoritative readback establishes that no child
   was created, the original assignment still authorizes creation, a verified
-  correction above applies, and the supervised child reservation is reconciled.
-  An empty, truncated, or unrelated task listing MUST NOT establish these
-  conditions; one uncertain attempt MUST NOT allocate a second slot.
+  correction above applies, and native task and setup readbacks confirm capacity
+  to retry. An empty, truncated, or unrelated task listing MUST NOT establish
+  these conditions; one uncertain attempt MUST NOT allocate a second slot.
 - After a permitted retry succeeds, Codex MUST continue the original issue
   handoff with the returned child as its owner. If the cause is resolved by a
   supported continuation, Codex MUST preserve the existing implementation

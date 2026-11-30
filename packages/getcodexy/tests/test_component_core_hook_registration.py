@@ -1,4 +1,4 @@
-"""Validate the installed core hook topology including supervision."""
+"""Validate the installed core hook topology for routing and cleanup."""
 
 import json
 import unittest
@@ -8,7 +8,7 @@ from codexy_runtime_tools.component_registration_health import valid_registratio
 from packages.getcodexy.tests.component_lifecycle_support import VERSION, fixture
 
 
-class SupervisionRegistrationTests(unittest.TestCase):
+class CoreHookRegistrationTests(unittest.TestCase):
     def test_core_registration_contains_routing_and_cleanup_hooks(self) -> None:
         with fixture({"core"}) as state:
             plugin = state.marketplace / "plugins/codexy"
@@ -25,16 +25,14 @@ class SupervisionRegistrationTests(unittest.TestCase):
                 "^(?:(?:agents|multi_agent_v1)__|agents|collaboration|multi_agent_v1)?(?:spawn_agent|send_message|followup_task|send_input)$",
             }
             for event in ("PermissionRequest", "PreToolUse"):
-                self.assertEqual(
-                    {group["matcher"] for group in hooks[event]}, expected_matchers
+                self.assertCountEqual(
+                    [group["matcher"] for group in hooks[event]], expected_matchers
                 )
             self.assertEqual(
-                hooks["PostToolUse"][1]["matcher"],
-                "^(?:codex_app__|mcp__codex_app__)(?:set_thread_archived|list_archived_threads)$",
-            )
-            self.assertEqual(
-                hooks["PostToolUse"][0]["matcher"],
-                "^(?:codex_app__|mcp__codex_app__)create_thread$",
+                [group["matcher"] for group in hooks["PostToolUse"]],
+                [
+                    "^(?:codex_app__|mcp__codex_app__)(?:set_thread_archived|list_archived_threads)$"
+                ],
             )
             for event in ("Stop", "Interrupt"):
                 self.assertNotIn("matcher", hooks[event][0])
