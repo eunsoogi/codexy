@@ -4,7 +4,7 @@
   "version": "2.4.1",
   "bootstrap": {
     "selectedVersion": "2.4.1",
-    "candidateVersion": "2.4.1",
+    "candidateVersion": "2.4.2",
     "publicationWorkflow": ".github/workflows/bootstrap-package.yml"
   },
   "runtime": {
