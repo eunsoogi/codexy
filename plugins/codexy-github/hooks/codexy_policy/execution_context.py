@@ -205,38 +205,3 @@ def expand(value: str, context: ExecutionContext) -> str | None:
         if missing or "$" in expanded
         else expanded.replace(SINGLE_QUOTED_DOLLAR, "$")
     )
-
-
-def git_config(
-    context: ExecutionContext, *, ignored_keys: frozenset[str] = frozenset()
-) -> dict[str, str] | None:
-    """Return one complete indexed Git configuration environment, or reject ambiguity."""
-    # Validate all pairs, even when a caller can prove a key irrelevant to its operation.
-    relevant = {
-        key: value
-        for key, value in context.environment
-        if key.startswith("GIT_CONFIG_")
-    }
-    if not relevant:
-        return {}
-    count_text = relevant.pop("GIT_CONFIG_COUNT", None)
-    if count_text is None or not count_text.isascii() or not count_text.isdigit():
-        return None
-    count = int(count_text)
-    if count > 64:
-        return None
-    entries: dict[str, str] = {}
-    for index in range(count):
-        key = relevant.pop(f"GIT_CONFIG_KEY_{index}", None)
-        value = relevant.pop(f"GIT_CONFIG_VALUE_{index}", None)
-        if (
-            key is None
-            or value is None
-            or not key
-            or any(char in key + value for char in "\0\r\n")
-            or key in entries
-        ):
-            return None
-        if key not in ignored_keys:
-            entries[key] = value
-    return None if relevant else entries

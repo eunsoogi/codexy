@@ -7,9 +7,13 @@ import re
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from .execution_context import ExecutionContext, git_config
+from .execution_context import ExecutionContext
 from .git_command import normalize as normalize_git
-from .git_local_preflight import irrelevant_config
+from .git_local_preflight import (
+    GitConfigurationError,
+    independent_of_http,
+    indexed_config,
+)
 from .git_options import normalize as normalize_git_options
 from .repository import worktree_root
 from .shell_context import flag
@@ -27,23 +31,23 @@ class AliasCommand:
 
 def evaluate(
     args: list[str], context: ExecutionContext
-) -> tuple[bool, tuple[str, str, str] | None, AliasCommand | None]:
-    # Git configuration that cannot be represented completely makes this command unresolved.
-    environment_config = git_config(context, ignored_keys=irrelevant_config(args))
-    if environment_config is None:
-        return True, None, None
-    invocation = normalize_git(
-        args,
-        context.cwd,
-        context.cwd_owned,
-        context.git_dir,
-        lambda _config: False,
-        environment_config,
-        context.remote_urls,
-    )
+) -> tuple[bool | str, tuple[str, str, str] | None, AliasCommand | None]:
+    try:
+        invocation = normalize_git(
+            args,
+            context.cwd,
+            context.cwd_owned,
+            context.git_dir,
+            indexed_config(context),
+            context.remote_urls,
+        )
+    except GitConfigurationError as error:
+        return str(error), None, None
     if invocation is None:
         return True, None, None
     if invocation.alias_command is not None:
+        if invocation.transport_settings:
+            return "git-config-unresolved", None, None
         normalized = replace(
             context,
             cwd=invocation.cwd,
@@ -55,8 +59,37 @@ def evaluate(
             None,
             AliasCommand(invocation.alias_command, normalized),
         )
-    if invocation.operation is None:
+    operation = invocation.operation
+    if operation is None:
+        if invocation.transport_settings and invocation.execution_override:
+            return "git-config-unresolved", None, None
         return False, None, None
+    arguments = normalize_git_options(operation, invocation.arguments)
+    # Preserve the actual scope denial even when valid transport settings are present.
+    applies = (
+        context.repository_status
+        or invocation.git_dir is not None
+        or worktree_root(Path(invocation.cwd)) is not None
+    ) and (context.opaque_repository_state or invocation.cwd_owned is not False)
+    if applies:
+        if arguments is None:
+            return True, None, None
+        if operation in {"push", "send-pack"} and _unsafe_push(arguments):
+            return "git-remote-update", None, None
+        if operation == "add" and _broad_stage(arguments, invocation.cwd):
+            return "staging-scope", None, None
+        if (operation == "reset" and "--hard" in arguments) or (
+            operation == "clean" and flag(arguments, "f", "--force")
+        ):
+            return True, None, None
+    if invocation.transport_settings and (
+        invocation.execution_override
+        or context.opaque_repository_state
+        or not independent_of_http(
+            operation, invocation.arguments, invocation.cwd, invocation.git_dir, context
+        )
+    ):
+        return "git-config-unresolved", None, None
     if invocation.operation == "config":
         remote = (
             REMOTE_URL_CONFIG.fullmatch(invocation.arguments[0])
@@ -92,27 +125,7 @@ def evaluate(
         ):
             return True, None, None
         return False, (invocation.arguments[1], "url", invocation.arguments[2]), None
-    # Repository ownership gates only the Git effects classified below, independent of display metadata.
-    push_like = invocation.operation in {"push", "send-pack"}
-    effective_repository_status = (
-        context.repository_status
-        or invocation.git_dir is not None
-        or worktree_root(Path(invocation.cwd)) is not None
-    )
-    applies = effective_repository_status and (
-        context.opaque_repository_state or invocation.cwd_owned is not False
-    )
-    arguments = normalize_git_options(invocation.operation, invocation.arguments)
-    if arguments is None:
-        return applies, None, None
-    if push_like:
-        return applies and _unsafe_push(arguments), None, None
-    denied = (
-        (invocation.operation == "add" and _broad_stage(arguments, invocation.cwd))
-        or (invocation.operation == "reset" and "--hard" in arguments)
-        or (invocation.operation == "clean" and flag(arguments, "f", "--force"))
-    )
-    return applies and denied, None, None
+    return False, None, None
 
 
 def _unsafe_push(arguments: list[str]) -> bool:
@@ -165,7 +178,8 @@ def _broad_stage(arguments: list[str], cwd: str) -> bool:
         operands.extend(arguments[separator + 1 :])
     if any(
         arg in {"-A", "-u", "--all", "--update", ".", "./"}
-        or arg.startswith(("--all=", "--update="))
+        or arg.startswith(("--all=", "--update=", "--pathspec-from-file"))
+        or arg == "--pathspec-file-nul"
         or (
             arg.startswith("-")
             and not arg.startswith("--")

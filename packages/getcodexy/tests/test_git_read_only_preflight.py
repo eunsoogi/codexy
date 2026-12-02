@@ -38,13 +38,18 @@ def host_config() -> list[tuple[str, str]]:
 
 
 class GitReadOnlyPreflightTests(unittest.TestCase):
-    def classify(self, cwd, event, command, entries, *, missing_value=False):
+    def classify(
+        self, cwd, event, command, entries, *, missing_value=False, count=None
+    ):
         environment = {
             key: value
             for key, value in os.environ.items()
             if not key.startswith("GIT_CONFIG_")
         }
-        environment.update(PLUGIN_ROOT=str(PLUGIN), GIT_CONFIG_COUNT=str(len(entries)))
+        environment.update(
+            PLUGIN_ROOT=str(PLUGIN),
+            GIT_CONFIG_COUNT=str(len(entries) if count is None else count),
+        )
         for index, (key, value) in enumerate(entries):
             environment[f"GIT_CONFIG_KEY_{index}"] = key
             environment[f"GIT_CONFIG_VALUE_{index}"] = value
@@ -72,49 +77,117 @@ class GitReadOnlyPreflightTests(unittest.TestCase):
             repository = Path(temporary) / "repository"
             linked = Path(temporary) / "managed"
             subprocess.run(["git", "init", "-q", str(repository)], check=True)
+            git = ["git", "-C", str(repository)]
+            for name in ("first file", "second", "untouched"):
+                (repository / name).write_text("initial\n", encoding="utf-8")
             subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(repository),
-                    "-c",
-                    "user.name=Fixture",
-                    "-c",
-                    "user.email=fixture@example.invalid",
-                    "commit",
-                    "--quiet",
-                    "--allow-empty",
-                    "-m",
-                    "fixture",
-                ],
-                check=True,
+                [*git, "add", "--", "first file", "second", "untouched"], check=True
             )
+            for message in ("initial fixture", "second fixture commit"):
+                subprocess.run(
+                    [
+                        *git,
+                        "-c",
+                        "user.name=Fixture",
+                        "-c",
+                        "user.email=fixture@example.invalid",
+                        "commit",
+                        "--quiet",
+                        "--allow-empty",
+                        "-m",
+                        message,
+                    ],
+                    check=True,
+                )
+            first, second = subprocess.check_output(
+                [*git, "rev-list", "--reverse", "HEAD"], text=True
+            ).splitlines()
             subprocess.run(
-                [
-                    "git",
-                    "-C",
-                    str(repository),
-                    "worktree",
-                    "add",
-                    "--quiet",
-                    "--detach",
-                    str(linked),
-                ],
+                [*git, "worktree", "add", "--quiet", "--detach", str(linked)],
                 check=True,
             )
             for cwd in (repository, linked):
                 for event in ("PreToolUse", "PermissionRequest"):
-                    for command in PREFLIGHT:
-                        for entries in ([], host_config()):
-                            with self.subTest(
-                                cwd=cwd.name,
-                                event=event,
-                                command=command,
-                                host_config=bool(entries),
-                            ):
-                                self.assertEqual(
-                                    self.classify(cwd, event, command, entries), ""
-                                )
+                    self.check_effects(cwd, event, first, second)
+
+    def check_effects(self, cwd, event, first, second):
+        reads_and_staging = (
+            *PREFLIGHT,
+            "git status --porcelain",
+            "git --no-pager status --short",
+            'git diff -- "first file" second',
+            'git diff --name-only -- "first file" second',
+            'git add -- "first file" second',
+            'git add --verbose -- "first file" second',
+            f"git merge-base --is-ancestor {first} {second}",
+        )
+        for entries in ([], host_config()[:2], host_config()):
+            for command in reads_and_staging:
+                with self.subTest(
+                    cwd=cwd.name, event=event, command=command, count=len(entries)
+                ):
+                    self.assertEqual(self.classify(cwd, event, command, entries), "")
+        entries = host_config()
+        for command, reason in (
+            ("git add -A", "staging-scope"),
+            ("git diff --stat && (git add -A)", "staging-scope"),
+            ("git push --force origin HEAD", "git-remote-update"),
+            ("git diff --stat && git push --force origin HEAD", "git-remote-update"),
+            ('git add -i -- "first file"', "git-config-unresolved"),
+            ("gh auth token", "credential-exposure"),
+        ):
+            with self.subTest(cwd=cwd.name, event=event, command=command):
+                self.assertIn(
+                    f"rule={reason};", self.classify(cwd, event, command, entries)
+                )
+        named = 'git add -- "first file" second'
+        self.assertIn(
+            "rule=git-config-entry;",
+            self.classify(cwd, event, named, entries, missing_value=True),
+        )
+        self.assertIn(
+            "rule=git-config-count;",
+            self.classify(cwd, event, named, entries, count="invalid"),
+        )
+        malformed = self.classify(
+            cwd, event, named, entries + [("invalid-key", "private-fixture-value")]
+        )
+        self.assertIn("rule=git-config-malformed;", malformed)
+        self.assertNotIn("private-fixture-value", malformed)
+
+        # Git aliases are scalar. The final value determines the effective operation.
+        alias = entries + [
+            ("alias.fixture-stage", "status"),
+            ("alias.fixture-stage", "add"),
+        ]
+        self.assertIn(
+            "rule=staging-scope;",
+            self.classify(cwd, event, "git fixture-stage -A", alias),
+        )
+        self.assertEqual(
+            self.classify(
+                cwd, event, 'git fixture-stage -- "first file" second', alias
+            ),
+            "",
+        )
+
+    def test_worktree_settings_are_checked_before_exempting_http(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            git = ["git", "-C", str(root)]
+            subprocess.run([*git, "init", "-q"], check=True)
+            (root / "payload").write_text("fixture\n", encoding="utf-8")
+            (root / ".gitattributes").write_text(
+                "payload filter=fixture\n", encoding="utf-8"
+            )
+            subprocess.run(
+                [*git, "config", "filter.fixture.clean", "fixture-filter"], check=True
+            )
+            for event in ("PreToolUse", "PermissionRequest"):
+                # The hook must deny admission without executing the configured filter.
+                result = self.classify(root, event, "git add -- payload", host_config())
+                self.assertIn("rule=git-config-unresolved;", result)
+                self.assertNotIn("fixture-filter", result)
 
     def test_host_configuration_keeps_safety_checks(self):
         event = "PreToolUse"
@@ -135,6 +208,8 @@ class GitReadOnlyPreflightTests(unittest.TestCase):
                 )
         for extra in (
             [("core.fsmonitor", "!exit 99")],
+            [("diff.example.command", "fixture-driver")],
+            [("filter.fixture.clean", "fixture-filter")],
             [("alias.status", "status"), ("alias.status", "reset --hard")],
             [("credential.https://example.invalid/.helper", "!exit 99")],
         ):

@@ -42,13 +42,13 @@ class DestructivePolicy:
                 invocation.opaque
                 or rm_forbidden(invocation.arguments, invocation.context.cwd)
             )
-            return denied, CommandEffect(outer)
+            return ("bounded-local-deletion" if denied else False), CommandEffect(outer)
         if invocation.executable == "find":
             denied = invocation.context.cwd_owned is not False and (
                 invocation.opaque
                 or find_forbidden(invocation.arguments, invocation.context.cwd)
             )
-            return denied, CommandEffect(outer)
+            return ("bounded-cache-cleanup" if denied else False), CommandEffect(outer)
         return None
 
 

@@ -34,6 +34,18 @@ done
 [ -z "${GH_REPO-}" ] || set -- "$@" "GH_REPO=$GH_REPO"
 [ -z "${GIT_DIR-}" ] || set -- "$@" "GIT_DIR=$GIT_DIR"
 [ -z "${GIT_COMMON_DIR-}" ] || set -- "$@" "GIT_COMMON_DIR=$GIT_COMMON_DIR"
+# Forward presence only. The policy must account for external execution and
+# redirected Git state without importing the caller's executable or path values.
+[ "${GIT_EXTERNAL_DIFF+x}" != x ] || set -- "$@" CODEXY_PRESENT_GIT_EXTERNAL_DIFF=1
+case "${GIT_PAGER-}" in
+'' | cat) ;;
+*) set -- "$@" CODEXY_PRESENT_GIT_PAGER=1 ;;
+esac
+[ "${GIT_EXEC_PATH+x}" != x ] || set -- "$@" CODEXY_PRESENT_GIT_EXEC_PATH=1
+[ "${GIT_WORK_TREE+x}" != x ] || set -- "$@" CODEXY_PRESENT_GIT_WORK_TREE=1
+[ "${GIT_INDEX_FILE+x}" != x ] || set -- "$@" CODEXY_PRESENT_GIT_INDEX_FILE=1
+[ "${GIT_CONFIG_GLOBAL+x}${GIT_CONFIG_SYSTEM+x}${GIT_CONFIG_NOSYSTEM+x}${GIT_CONFIG_PARAMETERS+x}${GIT_CONFIG+x}" = "" ] ||
+	set -- "$@" CODEXY_PRESENT_GIT_CONFIG_OVERRIDE=1
 # Preserve only the bounded Git config environment that Git itself needs in linked worktrees.
 if [ "${GIT_CONFIG_COUNT+x}" = x ]; then
 	set -- "$@" "GIT_CONFIG_COUNT=$GIT_CONFIG_COUNT"
