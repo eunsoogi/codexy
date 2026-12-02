@@ -1,34 +1,34 @@
 {
   "artifact": {
-    "payloadManifestSha256": "abb5db4c4cca48b35c967ba34bd69121c75e9fd9ba5658dec28afe5b3eb6815d",
-    "sha256": "529f33d2cd5280c2796a36572ed6d673431e2660062474a0dfbfc1ff541ed286"
+    "payloadManifestSha256": "9838828808f505d630607d8c6af9cd4c3d1abfcaf1d84a32c8d549e7b23887e0",
+    "sha256": "3e04a997043aa6355bffe5f72c3c97174ac0ef9955db5b7841711e9576208189"
   },
   "candidate": {
     "artifact": {
       "stagingRunAttempt": 1,
-      "stagingRunId": 46554990614
+      "stagingRunId": 46810830642
     },
     "classes": {
       "coreHandoff": {
         "manifest": {
           "path": "handoff-runtime.json",
-          "sha256": "78e1be93caea0368ce67fb8e017e93621d9b94fe7a054e69a8e74d30709baeee"
+          "sha256": "d18c1fd6cb31c407f25832b5aeac5bd59f7d7cc7616f7bea6517eaacd3612eae"
         },
         "platforms": {
           "darwin-arm64": {
             "kind": "mach-o",
             "path": "runtime/codexy-handoff-validate-darwin-arm64.bin",
-            "sha256": "d05d3983a3c47aec9082baaffe3dc833b37d32ce45e5437d7104890f12f31d99"
+            "sha256": "3add9ce391be0a540f9151bb084bd56a34b98463ec9ba14e0d107fd0fb715660"
           },
           "linux-x86_64": {
             "kind": "elf",
             "path": "runtime/codexy-handoff-validate-linux-x86_64.bin",
-            "sha256": "f5c72cea5695bdca5d56c375be0ef7a7def7f90599fd4db56617ea34e5e0acac"
+            "sha256": "813adaf7549da7e1b70cef22b4447b68b5442509025691246a44d27528785268"
           },
           "windows-x86_64": {
             "kind": "pe",
             "path": "runtime/codexy-handoff-validate-windows-x86_64.exe",
-            "sha256": "38ff269885f7d91b26632bc0f8857318bd5e45a791a1a65ac12d27d473f8a0d0"
+            "sha256": "d7bee9ff013b48f850ae06f1c08de88c61ccf1758a64f75410fe33f90dc1eb4c"
           }
         }
       },
@@ -37,31 +37,31 @@
           "darwin-arm64": {
             "codegraph": {
               "path": "runtime/codexy-mcp-codegraph-darwin-arm64.bin",
-              "sha256": "8418097b19aab984cd63e3e805755faa38d22e5665bbdd89dd315cd5e77297f1"
+              "sha256": "5155a7cbf6490f0c85dca5661bca4e24544fb687d3134b75a68f6bbda5dd81e5"
             },
             "lsp": {
               "path": "runtime/codexy-mcp-lsp-darwin-arm64.bin",
-              "sha256": "6bdb5f0eaf964dc0270436e4e13ede5638365c9cd0efa5194a73d45bd64eebc8"
+              "sha256": "d632483e79bbd997db7dd21076b67c687e494576e2a41bd3ed6cd2220bc21d73"
             }
           },
           "linux-x86_64": {
             "codegraph": {
               "path": "runtime/codexy-mcp-codegraph-linux-x86_64.bin",
-              "sha256": "ac8f0692dcd7a9fae2c10ec96e8ef74a5a9ef5b48b0ca3d5427f00dae5bcd3f0"
+              "sha256": "3e8e444bd789ec2cdc95d3d0a068ea17bbf2244071487befd4020187afba0370"
             },
             "lsp": {
               "path": "runtime/codexy-mcp-lsp-linux-x86_64.bin",
-              "sha256": "6e32cc1077d0ed38da504014853480351b7cb2ab8eed31e19a0b7e9778791eca"
+              "sha256": "57c5de9ad91b7a3555400fddc175e7e8b05c1ed9beb85ac3c6b40b640ca219ec"
             }
           },
           "windows-x86_64": {
             "codegraph": {
               "path": "runtime/codexy-mcp-codegraph-windows-x86_64.exe",
-              "sha256": "b7223d46eea3a8a0760688d54f7aee4c366126bf9e61a81c8a6c9de343705151"
+              "sha256": "51c248cdc49c4064624c4c810d330216f59e20d33fec14033cd83351285629f3"
             },
             "lsp": {
               "path": "runtime/codexy-mcp-lsp-windows-x86_64.exe",
-              "sha256": "35baf6271d75941cd325c169a5ff834b0a56a29cd5a1fcc6d41fbb26fc94c7d1"
+              "sha256": "87454be2407fc59713acb057502f0b8b626f5ac26c8bdd3dfcf56715435a17f4"
             }
           }
         }
@@ -77,47 +77,47 @@
       "darwin-arm64": {
         "codegraph": {
           "path": "runtime/codexy-mcp-codegraph-darwin-arm64.bin",
-          "sha256": "8418097b19aab984cd63e3e805755faa38d22e5665bbdd89dd315cd5e77297f1"
+          "sha256": "5155a7cbf6490f0c85dca5661bca4e24544fb687d3134b75a68f6bbda5dd81e5"
         },
         "lsp": {
           "path": "runtime/codexy-mcp-lsp-darwin-arm64.bin",
-          "sha256": "6bdb5f0eaf964dc0270436e4e13ede5638365c9cd0efa5194a73d45bd64eebc8"
+          "sha256": "d632483e79bbd997db7dd21076b67c687e494576e2a41bd3ed6cd2220bc21d73"
         }
       },
       "linux-x86_64": {
         "codegraph": {
           "path": "runtime/codexy-mcp-codegraph-linux-x86_64.bin",
-          "sha256": "ac8f0692dcd7a9fae2c10ec96e8ef74a5a9ef5b48b0ca3d5427f00dae5bcd3f0"
+          "sha256": "3e8e444bd789ec2cdc95d3d0a068ea17bbf2244071487befd4020187afba0370"
         },
         "lsp": {
           "path": "runtime/codexy-mcp-lsp-linux-x86_64.bin",
-          "sha256": "6e32cc1077d0ed38da504014853480351b7cb2ab8eed31e19a0b7e9778791eca"
+          "sha256": "57c5de9ad91b7a3555400fddc175e7e8b05c1ed9beb85ac3c6b40b640ca219ec"
         }
       },
       "windows-x86_64": {
         "codegraph": {
           "path": "runtime/codexy-mcp-codegraph-windows-x86_64.exe",
-          "sha256": "b7223d46eea3a8a0760688d54f7aee4c366126bf9e61a81c8a6c9de343705151"
+          "sha256": "51c248cdc49c4064624c4c810d330216f59e20d33fec14033cd83351285629f3"
         },
         "lsp": {
           "path": "runtime/codexy-mcp-lsp-windows-x86_64.exe",
-          "sha256": "35baf6271d75941cd325c169a5ff834b0a56a29cd5a1fcc6d41fbb26fc94c7d1"
+          "sha256": "87454be2407fc59713acb057502f0b8b626f5ac26c8bdd3dfcf56715435a17f4"
         }
       }
     },
     "schema": "codexy-runtime-candidate/v1",
     "source": {
-      "commit": "a607e902447daf7661da62e991400ceee5e10373",
+      "commit": "eed5b57f7faf69a9318b8b6338da40e1e77e65e1",
       "repository": "https://github.com/eunsoogi/codexy",
-      "tree": "2c1becff7e3314b54d5d723b082f35fefbff25e6"
+      "tree": "078ee706efcdf865e3780db99861a48b0d2fe978"
     }
   },
   "provenance": {
     "repositoryId": 1269350143,
     "runAttempt": 1,
-    "runId": 46554990614,
+    "runId": 46810830642,
     "workflowPath": ".github/workflows/runtime-candidate.yml",
-    "workflowRunUrl": "https://github.com/eunsoogi/codexy/actions/runs/46554990614"
+    "workflowRunUrl": "https://github.com/eunsoogi/codexy/actions/runs/46810830642"
   },
   "schema": "codexy-runtime-candidate-receipt/v1"
 }
