@@ -29,7 +29,8 @@ def alias_option(value: str) -> tuple[str, str] | None:
         (canonical, command)
         if canonical
         and all(
-            part and part.replace("_", "").isalnum() for part in canonical.split(".")
+            part and part.replace("_", "").replace("-", "").isalnum()
+            for part in canonical.split(".")
         )
         else None
     )

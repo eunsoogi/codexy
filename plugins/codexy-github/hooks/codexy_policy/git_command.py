@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import glob
 import shlex
-from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .repository import (
     UrlRewrite,
@@ -16,6 +15,11 @@ from .repository import (
     repository_owned_with_rewrites,
 )
 from .git_command_options import VALUE_OPTIONS, alias_option, option_value, url_rewrite
+from .git_local_preflight import (
+    GitConfigurationError,
+    exclusive_alias,
+    transport_config,
+)
 from .shell_context import resolve_cwd
 
 NO_ARGUMENT_OPTIONS = {
@@ -49,7 +53,8 @@ class GitInvocation:
     cwd_owned: bool | None
     git_dir: str | None
     alias_command: str | None = None
-    rewrites: tuple[UrlRewrite, ...] = ()
+    transport_settings: bool = False
+    execution_override: bool = False
 
 
 def normalize(
@@ -57,8 +62,7 @@ def normalize(
     cwd: str,
     cwd_owned: bool | None,
     git_dir: str | None,
-    config_owned: Callable[[str], bool],
-    environment_config: dict[str, str],
+    environment_config: tuple[tuple[str, str], ...],
     remote_urls: tuple[tuple[str, str, str], ...] = (),
 ) -> GitInvocation | None:
     """Return a policy-ready effective Git invocation, or fail closed."""
@@ -66,7 +70,8 @@ def normalize(
         aliases: dict[str, str] = {}
         rewrites: list[UrlRewrite] = []
         # Environment-provided Git config is merged before command-line options are normalized.
-        for key, value in environment_config.items():
+        transport_settings, unknown_settings = False, False
+        for key, value in environment_config:
             config = f"{key}={value}"
             alias = alias_option(config)
             is_url_config, rewrite = url_rewrite(config)
@@ -75,22 +80,29 @@ def normalize(
                 aliases[alias_name] = command
             elif is_url_config:
                 if rewrite is None:
-                    return None
+                    raise GitConfigurationError("git-config-unresolved")
                 rewrites.append(rewrite)
-            elif cwd_owned is not False or config_owned(config):
-                return None
+            elif transport_config(key):
+                transport_settings = True
+            else:
+                unknown_settings = True
+        if unknown_settings and (cwd_owned is not False or transport_settings):
+            raise GitConfigurationError("git-config-unresolved")
         return _normalize(
             list(arguments),
             cwd,
             cwd_owned,
             git_dir,
-            config_owned,
             aliases,
             rewrites,
             set(),
             0,
             remote_urls,
+            transport_settings,
+            unknown_settings,
         )
+    except GitConfigurationError:
+        raise
     except (OSError, TypeError, ValueError):
         return None
 
@@ -100,18 +112,20 @@ def _normalize(
     cwd: str,
     cwd_owned: bool | None,
     git_dir: str | None,
-    config_owned: Callable[[str], bool],
     inline_aliases: dict[str, str],
     rewrites: list[UrlRewrite],
     seen: set[str],
     depth: int,
     remote_urls: tuple[tuple[str, str, str], ...],
+    transport_settings: bool,
+    execution_override: bool,
 ) -> GitInvocation | None:
     while arguments and arguments[0].startswith("-"):
         option = arguments.pop(0)
         if option == "--":
             break
         if option in NO_ARGUMENT_OPTIONS:
+            execution_override |= option in {"-p", "--paginate", "--icase-pathspecs"}
             continue
         name, value = option_value(option, arguments)
         if name not in VALUE_OPTIONS or value is None:
@@ -133,37 +147,47 @@ def _normalize(
                 inline_aliases[key] = command
             elif is_url_config:
                 if rewrite is None:
-                    return None
+                    raise GitConfigurationError("git-config-unresolved")
                 rewrites.append(rewrite)
-            elif cwd_owned is not False or config_owned(value):
-                return None
+            elif "=" in value and transport_config(value.partition("=")[0]):
+                transport_settings = True
+            elif cwd_owned is not False or transport_settings:
+                raise GitConfigurationError("git-config-unresolved")
+            else:
+                execution_override = True
         elif name == "--git-dir":
             git_dir = value
             cwd_owned = git_directory_owned(cwd, git_dir)
         elif name == "--work-tree":
             resolve_cwd(cwd, value)
+            execution_override = True
         elif name == "--config-env":
-            return None
+            raise GitConfigurationError("git-config-unresolved")
+        elif name == "--exec-path":
+            execution_override = True
     if git_dir is not None:
         cwd_owned = git_directory_owned(cwd, git_dir)
-    if not arguments:
-        return GitInvocation(
-            None, [], cwd, cwd_owned, git_dir, rewrites=tuple(rewrites)
-        )
-    operation = _operation(arguments[0], cwd)
-    if operation is None:
+    operation = _operation(arguments[0], cwd) if arguments else None
+    if arguments and operation is None:
         return None
     rest = arguments[1:]
-    if operation.casefold() == "clone":
-        return GitInvocation(
-            operation, rest, cwd, cwd_owned, git_dir, rewrites=tuple(rewrites)
-        )
+    invocation = GitInvocation(
+        operation,
+        rest,
+        cwd,
+        cwd_owned,
+        git_dir,
+        transport_settings=transport_settings,
+        execution_override=execution_override,
+    )
+    if operation in {None, "clone"}:
+        return invocation
     push_like = operation.casefold() in {"push", "send-pack"}
     if rewrites or push_like:
         # Resolve effective URL rewrites before deciding which repository/remote a push reaches.
         active_rewrites = git_url_rewrites(cwd, git_dir)
         if active_rewrites is None:
-            return None
+            raise GitConfigurationError("git-config-unresolved")
         rewrites = active_rewrites + rewrites
         cwd_owned = repository_owned_with_rewrites(
             cwd, git_dir, rewrites, push_like, remote_urls
@@ -171,13 +195,14 @@ def _normalize(
     alias_name = operation.casefold()
     aliases = git_aliases(cwd, git_dir)
     if aliases is None:
-        return None
+        raise GitConfigurationError("git-config-unresolved")
     aliases.update(inline_aliases)
     command = aliases.get(alias_name)
     if command is None:
-        return GitInvocation(
-            operation, rest, cwd, cwd_owned, git_dir, rewrites=tuple(rewrites)
-        )
+        return replace(invocation, cwd_owned=cwd_owned)
+    # A built-in or an installed Git command can take precedence over an alias.
+    if transport_settings and not exclusive_alias(operation):
+        raise GitConfigurationError("git-config-unresolved")
     if depth >= MAX_ALIAS_DEPTH or alias_name in seen:
         return None
     if command.lstrip().startswith("!"):
@@ -189,7 +214,8 @@ def _normalize(
             cwd_owned,
             git_dir,
             command.lstrip()[1:].strip(),
-            tuple(rewrites),
+            transport_settings,
+            execution_override,
         )
     try:
         expanded = shlex.split(command, posix=True)
@@ -202,12 +228,13 @@ def _normalize(
         cwd,
         cwd_owned,
         git_dir,
-        config_owned,
         inline_aliases,
         rewrites,
         seen | {alias_name},
         depth + 1,
         remote_urls,
+        transport_settings,
+        execution_override,
     )
 
 

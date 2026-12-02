@@ -9,12 +9,14 @@ from .execution_context import CommandEffect, ExecutionContext
 from .filesystem_state import PathState
 from .shell_groups import Command, Conditional, Group, Sequence
 
-Segment = Callable[[list[str], ExecutionContext, int], tuple[bool, CommandEffect]]
+# True is an opaque denial; policy branches can return a sanitized reason key.
+Denial = bool | str
+Segment = Callable[[list[str], ExecutionContext, int], tuple[Denial, CommandEffect]]
 
 
 def evaluate(
     sequence: Sequence, context: ExecutionContext, depth: int, segment: Segment
-) -> tuple[bool, CommandEffect]:
+) -> tuple[Denial, CommandEffect]:
     """Evaluate supported connector lists without discarding result branches."""
     contexts, index = (context,), 0
     while index < len(sequence.steps):
@@ -30,7 +32,7 @@ def evaluate(
                 break
         denied, success, failure = _list(nodes, connectors, contexts, depth, segment)
         if denied:
-            return True, CommandEffect(None)
+            return denied, CommandEffect(None)
         contexts = tuple(_unique(success + failure))
         if separator == "":
             return False, _effect(success, failure)
@@ -45,10 +47,10 @@ def _list(
     contexts: tuple[ExecutionContext, ...],
     depth: int,
     segment: Segment,
-) -> tuple[bool, list[ExecutionContext], list[ExecutionContext]]:
+) -> tuple[Denial, list[ExecutionContext], list[ExecutionContext]]:
     denied, success, failure = _apply(nodes[0], contexts, depth, segment)
     if denied:
-        return True, [], []
+        return denied, [], []
     for connector, node in zip(connectors, nodes[1:]):
         # && runs from prior successes and || from prior failures; retain the skipped branch unchanged.
         carried, active = (
@@ -56,7 +58,7 @@ def _list(
         )
         denied, next_success, next_failure = _apply(node, tuple(active), depth, segment)
         if denied:
-            return True, [], []
+            return denied, [], []
         if connector == "&&":
             success, failure = next_success, carried + next_failure
         else:
@@ -69,12 +71,12 @@ def _apply(
     contexts: tuple[ExecutionContext, ...],
     depth: int,
     segment: Segment,
-) -> tuple[bool, list[ExecutionContext], list[ExecutionContext]]:
+) -> tuple[Denial, list[ExecutionContext], list[ExecutionContext]]:
     success, failure = [], []
     for context in contexts:
         denied, effect = _node(node, context, depth, segment)
         if denied:
-            return True, [], []
+            return denied, [], []
         if effect.success is not None:
             success.append(effect.success)
         if effect.failure is not None:
@@ -87,7 +89,7 @@ def _node(
     context: ExecutionContext,
     depth: int,
     segment: Segment,
-) -> tuple[bool, CommandEffect]:
+) -> tuple[Denial, CommandEffect]:
     if isinstance(node, Command):
         denied, effect = segment(list(node.tokens), context, depth)
         negations = next(
@@ -103,7 +105,7 @@ def _node(
         return _conditional(node, context, depth, segment)
     denied, nested = evaluate(node.body, context, depth + 1, segment)
     if denied:
-        return True, CommandEffect(None)
+        return denied, CommandEffect(None)
     if node.kind == "subshell":
         # A subshell exports only its exit status, so its internal context changes stay local.
         return False, CommandEffect(
@@ -115,17 +117,17 @@ def _node(
 
 def _conditional(
     node: Conditional, context: ExecutionContext, depth: int, segment: Segment
-) -> tuple[bool, CommandEffect]:
+) -> tuple[Denial, CommandEffect]:
     denied, condition = evaluate(node.condition, context, depth + 1, segment)
     if denied:
-        return True, CommandEffect(None)
+        return denied, CommandEffect(None)
     effects: list[CommandEffect] = []
     if condition.success is not None:
         denied, effect = evaluate(
             node.then_branch, condition.success, depth + 1, segment
         )
         if denied:
-            return True, CommandEffect(None)
+            return denied, CommandEffect(None)
         effects.append(effect)
     if condition.failure is not None:
         if node.else_branch is None:
@@ -135,7 +137,7 @@ def _conditional(
                 node.else_branch, condition.failure, depth + 1, segment
             )
             if denied:
-                return True, CommandEffect(None)
+                return denied, CommandEffect(None)
             effects.append(effect)
     return False, CommandEffect(
         _join([effect.success for effect in effects if effect.success is not None]),

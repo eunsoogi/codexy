@@ -24,6 +24,7 @@ from .shell_segments import (
     segments,
     tokenize,
 )
+from .shell_sequence import Denial
 from .shell_sequence import evaluate as evaluate_sequence
 
 
@@ -34,12 +35,12 @@ class Policy(Protocol):
     def opaque_invocation(self, invocation: Invocation) -> bool: ...
     def command(
         self, invocation: Invocation, outer: ExecutionContext, depth: int
-    ) -> tuple[bool, CommandEffect] | None: ...
+    ) -> tuple[Denial, CommandEffect] | None: ...
 
 
 def evaluate(
     command: str, context: ExecutionContext, depth: int, policy: Policy
-) -> bool:
+) -> Denial:
     lexical_command = command
     syntax = opaque_syntax(command)
     restrict_nested_temp_output = context.restrict_private_temp_output or bool(
@@ -51,8 +52,9 @@ def evaluate(
             context, restrict_private_temp_output=restrict_nested_temp_output
         )
         for nested in syntax.substitutions:
-            if evaluate(nested, nested_context, depth + 1, policy):
-                return True
+            denied = evaluate(nested, nested_context, depth + 1, policy)
+            if denied:
+                return denied
         lexical_command = syntax.command
     tokens = tokenize(lexical_command, restrict_nested_temp_output)
     if tokens is None:
@@ -90,7 +92,7 @@ def evaluate(
 def credential_exposure(
     command: str, context: ExecutionContext, depth: int = 0
 ) -> bool:
-    return evaluate(command, context, depth, CredentialPolicy())
+    return bool(evaluate(command, context, depth, CredentialPolicy()))
 
 
 def _segment(
@@ -99,7 +101,7 @@ def _segment(
     depth: int,
     policy: Policy,
     restrict_private_temp_output: bool,
-) -> tuple[bool, CommandEffect]:
+) -> tuple[Denial, CommandEffect]:
     # Each segment returns explicit success/failure contexts so later shell operators see prior effects.
     if _expanded_prefix_changes_shell_grammar(tokens):
         return True, CommandEffect(None)
@@ -192,7 +194,7 @@ def _control_segments(
     depth: int,
     policy: Policy,
     restrict_nested_temp_output: bool,
-) -> bool:
+) -> Denial:
     """Walk parsed control bodies through the same typed invocation classifier."""
     current, segments_seen = context, count()
     for tokens in parsed:
@@ -204,6 +206,6 @@ def _control_segments(
             restrict_nested_temp_output or next(segments_seen) > 0,
         )
         if denied:
-            return True
+            return denied
         current = effect.success or effect.failure or current
     return False
